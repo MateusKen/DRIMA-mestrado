@@ -65,8 +65,8 @@ O Simulador DRIMA é uma aplicação para modelar, executar e analisar simulaç�
 ### 2.2 Instalação
 
 ```bash
-git clone https://github.com/MateusKen/DRIMA_py.git
-cd DRIMA_py
+git clone https://github.com/MateusKen/DRIMA-mestrado.git
+cd DRIMA-mestrado
 pip install -r requirements.txt
 ```
 
@@ -75,7 +75,7 @@ pip install -r requirements.txt
 Os `import`s dependem desta estrutura; execute sempre a partir da raiz.
 
 ```
-DRIMA_py/
+DRIMA-mestrado/
 ├── main.py              # ponto de entrada (interface gráfica)
 ├── main.spec            # configuração do PyInstaller
 ├── drima.json           # configuração padrão

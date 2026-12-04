@@ -8,6 +8,9 @@
 > **DRIMA – Dynamics of Reactive Interacting Multi-Agent**, originalmente desenvolvido em Mathematica.  
 > Este projeto traz o modelo para Python 3.10 com uma arquitetura modular e visualização interativa.
 
+> [!NOTE]
+> **Este repositório continua o DRIMA-Py no mestrado.** A versão desenvolvida no TCC (2025) está em [MateusKen/DRIMA_py](https://github.com/MateusKen/DRIMA_py), que fica como registro daquele trabalho. O histórico de commits foi trazido de lá, a partir da branch `mestrado-mateus`. Os novos conteúdos do modelo e do mestrado entram aqui.
+
 ---
 
 # 📌 Sumário
@@ -205,8 +208,8 @@ O DRIMA-Py pode usar um **TrueRNG** (família ubld.it, [TrueRNG.net](https://Tru
 # 💻 Instalação
 
 ```bash
-git clone https://github.com/MateusKen/DRIMA_py.git
-cd DRIMA_py
+git clone https://github.com/MateusKen/DRIMA-mestrado.git
+cd DRIMA-mestrado
 ```
 
 Ambiente virtual:
@@ -248,7 +251,7 @@ O executável é gerado em `dist/`.
 # 🧱 Estrutura do Projeto
 
 ```
-DRIMA_py/
+DRIMA-mestrado/
 ├── main.py                       # interface gráfica principal (ponto de entrada)
 ├── main.spec                     # configuração do PyInstaller para gerar o executável
 ├── drima.json                    # configuração padrão do mundo
