@@ -5,7 +5,7 @@
 </p>
 
 > **DRIMA-Py** é uma reimplementação moderna, aberta e extensível do modelo  
-> **DRIMA – Dynamics of Reactive Interacting Multi-Agent**, originalmente desenvolvido em Mathematica.  
+> **DRIMA – Dynamics of Randomly Interacting Moving Agents**, originalmente desenvolvido em Mathematica.  
 > Este projeto traz o modelo para Python 3.10 com uma arquitetura modular e visualização interativa.
 
 > [!NOTE]
