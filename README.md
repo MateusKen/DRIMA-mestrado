@@ -26,6 +26,7 @@
 - [Exemplo de Uso](#exemplo-de-uso)
 - [Roadmap](#roadmap)
 - [Contribuindo](#contribuindo)
+- [Origem e créditos](#-origem-e-créditos)
 - [Autores](#autores)
 - [Licença](#licença)
 
@@ -384,6 +385,22 @@ Com esse gráficos é possível observar essas tendências, tanto de indecisão 
 
 Contribuições são bem-vindas!  
 Envie *Issues* e *Pull Requests*.
+
+---
+
+# 📚 Origem e créditos
+
+O código deste repositório tem três origens:
+
+1. **Modelo DRIMA.** Proposto por Pedro P. B. de Oliveira, com implementação original em Mathematica: [DRIMA: A Minimal System for Probing the Dynamics of Change in a Reactive Multi-Agent Setting](https://www.mathematica-journal.com/2010/09/20/drima-a-minimal-system-for-probing-the-dynamics-of-change-in-a-reactive-multi-agent-setting/), *The Mathematica Journal*, v. 12, 2010.
+2. **DRIMA-Py (TCC, 2025).** Reimplementação em Python feita por Igor Benites Moura, Gabriel Gonzaga Chung e Mateus Kenzo Iochimoto. O estado do código ao fim do TCC está marcado com a tag [`tcc-2025`](https://github.com/MateusKen/DRIMA-mestrado/tree/tcc-2025); o repositório original é [MateusKen/DRIMA_py](https://github.com/MateusKen/DRIMA_py).
+3. **Mestrado (2026 em diante).** A partir da tag `tcc-2025`, o desenvolvimento continua no mestrado de Mateus Kenzo Iochimoto.
+
+O histórico de commits foi preservado, então `git blame` mostra quem escreveu cada linha. Para ver tudo o que mudou desde o TCC:
+
+```bash
+git diff tcc-2025..main
+```
 
 ---
 
