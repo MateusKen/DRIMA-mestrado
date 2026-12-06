@@ -1,0 +1,51 @@
+cff-version: 1.2.0
+message: "Se você usar este software, cite-o com os metadados deste arquivo."
+type: software
+title: "DRIMA-Py: reimplementação do modelo DRIMA em Python"
+abstract: >-
+  Reimplementação em Python do modelo DRIMA (Dynamics of Randomly
+  Interacting Moving Agents), um sistema multiagente em que agentes se
+  movem numa grade toroidal e influenciam o padrão de movimento uns dos
+  outros ao interagir com os vizinhos. Começou como trabalho de conclusão de
+  curso (2025) e continua no mestrado de Mateus Kenzo Iochimoto.
+authors:
+  - given-names: Mateus Kenzo
+    family-names: Iochimoto
+    website: "https://github.com/MateusKen"
+  - given-names: Gabriel Gonzaga
+    family-names: Chung
+    website: "https://github.com/gabrielc231"
+  - given-names: Igor Benites
+    family-names: Moura
+    website: "https://github.com/Darkyie"
+repository-code: "https://github.com/MateusKen/DRIMA-mestrado"
+keywords:
+  - DRIMA
+  - sistemas multiagentes
+  - modelagem baseada em agentes
+  - simulação
+  - Python
+references:
+  - type: article
+    title: "DRIMA: A Minimal System for Probing the Dynamics of Change in a Reactive Multi-Agent Setting"
+    authors:
+      - given-names: Pedro P. B.
+        name-particle: de
+        family-names: Oliveira
+    journal: The Mathematica Journal
+    volume: 12
+    year: 2010
+    url: "https://www.mathematica-journal.com/2010/09/20/drima-a-minimal-system-for-probing-the-dynamics-of-change-in-a-reactive-multi-agent-setting/"
+  - type: software
+    title: "DRIMA-Py (versão do TCC)"
+    authors:
+      - given-names: Igor Benites
+        family-names: Moura
+      - given-names: Gabriel Gonzaga
+        family-names: Chung
+      - given-names: Mateus Kenzo
+        family-names: Iochimoto
+    repository-code: "https://github.com/MateusKen/DRIMA_py"
+    version: tcc-2025
+    commit: b84bbd1f884233381ad7a60da3d721b7b7451dcd
+    date-released: 2025-11-19
