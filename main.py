@@ -6,12 +6,15 @@ from projeto.GraphVisualizer import GraphVisualizer
 import matplotlib.patches as patches
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+from matplotlib.backend_bases import MouseButton
 import json
 import math
 
 from projeto import (
     World, Agent, AgentSpawner, FileHandler, WorldUpdater, TrueRNGSource
 )
+from projeto.AgentDialog import AgentDialog, TYPE_LABELS
+from projeto.ContextMenu import ContextMenu
 
 class TelaAjustavel(ctk.CTk):
     def __init__(self):
@@ -446,236 +449,6 @@ class TelaAjustavel(ctk.CTk):
 
     # --- MÉTODOS DE LÓGICA E CONTROLE ---
 
-    def abrir_janela_adicionar_agente(self, world_alvo=None, spawner_alvo=None, callback_sucesso=None):
-        """
-        Abre o painel de criação de um novo agente.
-
-        NOVO: aceita opcionalmente um 'world_alvo'/'spawner_alvo' (usados
-        por 'Edit Configuration' para adicionar a um rascunho, sem tocar no
-        mundo real) e um 'callback_sucesso' chamado com o agente criado no
-        lugar do comportamento antigo de aplicar direto em self.world.
-        """
-        if world_alvo is None:
-            world_alvo = self.world
-        if spawner_alvo is None:
-            spawner_alvo = self.agent_spawner
-
-        popup = ctk.CTkToplevel(self)
-        popup.title("Add New Agent")
-        popup.geometry("400x600")
-        popup.grab_set()
-
-        frame_topo = ctk.CTkFrame(popup, fg_color="transparent")
-        frame_topo.pack(fill="x", padx=15, pady=10)
-
-        top_row_frame = ctk.CTkFrame(frame_topo, fg_color="transparent")
-        top_row_frame.pack(fill="x")
-
-        tipo_frame = ctk.CTkFrame(top_row_frame, fg_color="transparent")
-        tipo_frame.pack(side="left", fill="x", expand=True)
-        ctk.CTkLabel(tipo_frame, text="Agent Type", font=("Arial", 12, "bold")).pack()
-        tipo_var = ctk.StringVar(value="R")
-        ctk.CTkRadioButton(tipo_frame, text="Random (R)", variable=tipo_var, value="R",
-                           command=lambda: atualizar_modo()).pack(anchor="w", padx=10)
-        ctk.CTkRadioButton(tipo_frame, text="Deterministic (D)", variable=tipo_var, value="D",
-                           command=lambda: atualizar_modo()).pack(anchor="w", padx=10)
-
-        pos_frame = ctk.CTkFrame(top_row_frame, fg_color="transparent")
-        pos_frame.pack(side="left", fill="x", expand=True)
-        ctk.CTkLabel(pos_frame, text="Position (X, Y)", font=("Arial", 12, "bold")).pack()
-        pos_entries_frame = ctk.CTkFrame(pos_frame, fg_color="transparent")
-        pos_entries_frame.pack(pady=5)
-        entry_x = ctk.CTkEntry(pos_entries_frame, width=60, placeholder_text="X")
-        entry_x.pack(side="left", padx=5)
-        entry_y = ctk.CTkEntry(pos_entries_frame, width=60, placeholder_text="Y")
-        entry_y.pack(side="left", padx=5)
-        ctk.CTkLabel(pos_frame, text="(Optional)", font=("Arial", 9)).pack()
-
-        delta_p_frame = ctk.CTkFrame(frame_topo, fg_color="transparent")
-        delta_p_frame.pack(fill="x", pady=(10,0))
-        ctk.CTkLabel(delta_p_frame, text="Influence (Δp)", font=("Arial", 12, "bold")).pack()
-        entry_delta_p = ctk.CTkEntry(delta_p_frame, width=100, placeholder_text="e.g., 0.1 (Optional)")
-        entry_delta_p.pack(pady=5)
-
-        # Área que muda conforme o tipo: R -> probabilidades por direção (ou
-        # uniforme, escondendo a grade); D -> escolha de uma única direção.
-        acoes_area = ctk.CTkFrame(popup, fg_color="transparent")
-        acoes_area.pack(fill="x")
-
-        label_acoes = ctk.CTkLabel(acoes_area, text="Actions by Direction", font=("Arial", 12, "bold"))
-        uniform_var = ctk.BooleanVar(value=True)
-        uniform_cb = ctk.CTkCheckBox(
-            acoes_area,
-            text="Uniform probabilities (all directions equal)",
-            variable=uniform_var,
-            command=lambda: atualizar_modo()
-        )
-        direcoes_frame = ctk.CTkFrame(acoes_area, fg_color="transparent")
-        det_frame = ctk.CTkFrame(acoes_area, fg_color="transparent")
-
-        grid_layout = [
-            ("NW", 0, 0), ("N", 0, 1), ("NE", 0, 2),
-            ("W", 1, 0), ("X", 1, 1), ("E", 1, 2),
-            ("SW", 2, 0), ("S", 2, 1), ("SE", 2, 2)
-        ]
-
-        direction_entries = {}
-        valor_padrao = f"{1 / 9:.4f}"
-
-        for direcao, row, col in grid_layout:
-            label = ctk.CTkLabel(direcoes_frame, text=direcao, width=60)
-            label.grid(row=row * 2, column=col, padx=5, pady=(5, 0))
-            entry = ctk.CTkEntry(direcoes_frame, width=60, justify="center")
-            entry.insert(0, valor_padrao)
-            entry.grid(row=row * 2 + 1, column=col, padx=5)
-            direction_entries[direcao] = entry
-
-        # Agente determinístico: uma única direção marcada.
-        det_var = ctk.StringVar(value="N")
-        det_radios = {}
-        for direcao, row, col in grid_layout:
-            rb = ctk.CTkRadioButton(det_frame, text=direcao, variable=det_var, value=direcao, width=60)
-            rb.grid(row=row, column=col, padx=12, pady=8, sticky="w")
-            det_radios[direcao] = rb
-
-        def atualizar_modo():
-            for w in (label_acoes, uniform_cb, direcoes_frame, det_frame, toggle_x_cb):
-                w.pack_forget()
-            if tipo_var.get() == "R":
-                label_acoes.configure(text="Actions by Direction")
-                label_acoes.pack(pady=(15, 5))
-                uniform_cb.pack(pady=(0, 5))
-                if not uniform_var.get():
-                    direcoes_frame.pack(pady=5)
-                toggle_x_cb.pack(pady=(5, 10))
-            else:
-                label_acoes.configure(text="Direction")
-                label_acoes.pack(pady=(15, 5))
-                det_frame.pack(pady=5)
-
-        def atualizar_campos_x():
-            if not toggle_x_var.get():
-                direction_entries["X"].configure(state="normal")
-                direction_entries["X"].delete(0, "end")
-                direction_entries["X"].insert(0, "0.0000")
-                direction_entries["X"].configure(state="disabled")
-                prob = 1.0 / 8
-                for direcao, entry in direction_entries.items():
-                    if direcao != "X":
-                        entry.delete(0, "end")
-                        entry.insert(0, f"{prob:.4f}")
-            else:
-                direction_entries["X"].configure(state="normal")
-                direction_entries["X"].delete(0, "end")
-                direction_entries["X"].insert(0, f"{1 / 9:.4f}")
-                prob = 1.0 / 9
-                for direcao, entry in direction_entries.items():
-                    if direcao != "X":
-                        entry.delete(0, "end")
-                        entry.insert(0, f"{prob:.4f}")
-
-        toggle_x_var = ctk.BooleanVar(value=True)
-
-        # Só faz sentido para agentes R; fica dentro de acoes_area para
-        # manter a ordem de empacotamento ao esconder/mostrar.
-        toggle_x_cb = ctk.CTkCheckBox(
-            acoes_area,
-            text="Allow movement in X (stay in place)",
-            variable=toggle_x_var,
-            command=atualizar_campos_x
-        )
-
-        atualizar_campos_x()
-        atualizar_modo()
-
-        def _criar_agente_final(padrao_ui, tipo, pos, delta_p_val):
-            padrao_movimento = [
-                padrao_ui['E'], padrao_ui['NE'], padrao_ui['N'], padrao_ui['NW'],
-                padrao_ui['W'], padrao_ui['SW'], padrao_ui['S'], padrao_ui['SE'],
-                padrao_ui['X']
-            ]
-            if self.config.get('usar_truerng', False):
-                novo_agente = spawner_alvo.spawn_randomly_true_rng(
-                    type=tipo, position=pos, moving_pattern=padrao_movimento, delta_p=delta_p_val
-                )
-            else:
-                novo_agente = spawner_alvo.spawn_randomly(
-                    type=tipo, position=pos, moving_pattern=padrao_movimento, delta_p=delta_p_val
-                )
-
-            if callback_sucesso is not None:
-                callback_sucesso(novo_agente)
-            else:
-                world_alvo.estados[0].append(novo_agente.clone())
-                self.log_message(f"Agent '{novo_agente.nome}' added. Open 'Edit Configuration' and confirm to apply.")
-                self._marcar_mundo_como_nao_construido()
-                self.atualizar_visualizacao_simulacao(0)
-            popup.destroy()
-
-        def adicionar():
-            try:
-                tipo = tipo_var.get()
-                pos = None
-                if entry_x.get() and entry_y.get():
-                    pos = (int(entry_x.get()), int(entry_y.get()))
-
-                delta_p_str = entry_delta_p.get().strip()
-                delta_p_val = None
-                if delta_p_str:
-                    delta_p_val = float(delta_p_str)
-
-                if tipo == 'D':
-                    grid_values = {d: (1.0 if d == det_var.get() else 0.0) for d in direction_entries}
-                elif uniform_var.get():
-                    n_dirs = 9 if toggle_x_var.get() else 8
-                    grid_values = {d: (0.0 if d == "X" and not toggle_x_var.get() else 1.0 / n_dirs)
-                                   for d in direction_entries}
-                else:
-                    grid_values = {direcao: float(entry.get()) for direcao, entry in direction_entries.items()}
-                    if not toggle_x_var.get():
-                        grid_values["X"] = 0.0
-                soma = sum(grid_values.values())
-
-                TOLERANCE = 1e-6
-                if soma > 1.0 + TOLERANCE:
-                    messagebox.showerror("Validation Error",
-                                         f"The sum of probabilities cannot be greater than 1.0 (current sum: {soma:.4f}).",
-                                         parent=popup)
-                    return
-
-                if math.isclose(soma, 1.0, rel_tol=TOLERANCE):
-                    _criar_agente_final(grid_values, tipo, pos, delta_p_val)
-                else:
-                    confirm_popup = ctk.CTkToplevel(popup)
-                    confirm_popup.title("Confirm Normalization")
-                    confirm_popup.geometry("380x150")
-                    confirm_popup.grab_set()
-
-                    msg = f"The sum of probabilities is {soma:.4f}.\nDo you want to normalize the values to sum 1.0?"
-                    ctk.CTkLabel(confirm_popup, text=msg, wraplength=350).pack(pady=15, padx=10)
-
-                    btn_frame = ctk.CTkFrame(confirm_popup, fg_color="transparent")
-                    btn_frame.pack(pady=10)
-
-                    def sim_normalizar():
-                        confirm_popup.destroy()
-                        normalized_values = {k: v / soma for k, v in grid_values.items()}
-                        _criar_agente_final(normalized_values, tipo, pos, delta_p_val)
-
-                    ctk.CTkButton(btn_frame, text="Yes, Normalize", command=sim_normalizar).pack(side="left", padx=10)
-                    ctk.CTkButton(btn_frame, text="No, Fix Manually", command=confirm_popup.destroy).pack(side="left",
-                                                                                                        padx=10)
-
-            except ValueError:
-                messagebox.showerror("Error", "Position, delta_p, and movement values must be valid numbers.", parent=popup)
-            except Exception as e:
-                messagebox.showerror("Error", f"Could not add agent:\n{e}", parent=popup)
-
-        botoes_frame = ctk.CTkFrame(popup, fg_color="transparent")
-        botoes_frame.pack(fill="x", padx=15, pady=20)
-        ctk.CTkButton(botoes_frame, text="Cancel", command=popup.destroy).pack(side="right", padx=5)
-        ctk.CTkButton(botoes_frame, text="Add", command=adicionar).pack(side="right", padx=5)
-
     def abrir_janela_editar_configuracao(self):
         """
         NOVO: tela única de edição. Reúne a configuração do mundo (grid,
@@ -858,7 +631,10 @@ class TelaAjustavel(ctk.CTk):
         canvas_preview = FigureCanvasTkAgg(figura_preview, master=frame_preview)
         canvas_preview.get_tk_widget().pack(fill="both", expand=True, padx=5, pady=5)
 
+        cell_highlight = []
+
         def redesenhar_preview():
+            cell_highlight.clear()
             ax_preview.clear()
             self._desenhar_grid_agentes(ax_preview, draft_world.largura, draft_world.altura, draft_world.agentes)
             canvas_preview.draw()
@@ -904,11 +680,14 @@ class TelaAjustavel(ctk.CTk):
                 return
             agente_obj = draft_world.encontrar_agente_obj(nome)
             if agente_obj:
-                salvar_checkpoint()
-                draft_world.agentes.remove(agente_obj)
-                self.log_message(f"[Edit Configuration] Agent '{nome}' removed from draft.")
-                atualizar_combo()
-                redesenhar_preview()
+                remove_agent(agente_obj)
+
+        def remove_agent(agent):
+            salvar_checkpoint()
+            draft_world.agentes.remove(agent)
+            self.log_message(f"[Edit Configuration] Agent '{agent.nome}' removed from draft.")
+            atualizar_combo()
+            redesenhar_preview()
 
         ctk.CTkButton(frame_remover, text="Remove Selected", width=130,
                       command=remover_selecionado).pack(side="left")
@@ -930,19 +709,90 @@ class TelaAjustavel(ctk.CTk):
         ctk.CTkButton(frame_acoes, text="Remove All Agents", fg_color="#e74c3c", hover_color="#b93222",
                       command=remover_todos).pack(side="left", fill="x", expand=True, padx=(0, 5))
 
-        def agente_adicionado(novo_agente):
-            self.log_message(f"[Edit Configuration] Agent '{novo_agente.nome}' added to draft.")
+        def add_agent(draft):
+            snapshot = [ag.clone() for ag in draft_world.agentes]
+            if self.config.get('usar_truerng', False):
+                spawn = draft_spawner.spawn_randomly_true_rng
+            else:
+                spawn = draft_spawner.spawn_randomly
+            new_agent = spawn(type=draft.kind, moving_pattern=draft.pattern, position=draft.position,
+                              delta_p=draft.delta_p)
+            historico_desfazer.append(snapshot)
+            atualizar_estado_undo()
+            self.log_message(f"[Edit Configuration] Agent '{new_agent.nome}' added to draft.")
             atualizar_combo()
             redesenhar_preview()
 
-        def abrir_adicionar():
+        def edit_agent(agent, draft):
+            same_pattern = all(math.isclose(old, new, abs_tol=1e-12)
+                               for old, new in zip(agent.padrao_movimento, draft.pattern))
+            if same_pattern and agent.delta_p == draft.delta_p:
+                return
             salvar_checkpoint()
-            self.abrir_janela_adicionar_agente(
-                world_alvo=draft_world, spawner_alvo=draft_spawner, callback_sucesso=agente_adicionado
-            )
+            agent.padrao_movimento = list(draft.pattern)
+            agent.delta_p = draft.delta_p
+            self.log_message(f"[Edit Configuration] Agent '{agent.nome}' updated in draft.")
+            redesenhar_preview()
+
+        def open_agent_dialog(agent=None, position=None):
+            if agent is None:
+                on_submit = add_agent
+            else:
+                on_submit = lambda draft: edit_agent(agent, draft)
+            AgentDialog(popup, draft_spawner, on_submit, agent=agent, position=position,
+                        delta_p_mode=combo_dp_mode.get())
 
         ctk.CTkButton(frame_acoes, text="Add Agent",
-                      command=abrir_adicionar).pack(side="left", fill="x", expand=True, padx=(5, 0))
+                      command=open_agent_dialog).pack(side="left", fill="x", expand=True, padx=(5, 0))
+
+        def clear_cell_highlight():
+            while cell_highlight:
+                patch = cell_highlight.pop()
+                try:
+                    patch.remove()
+                except (ValueError, NotImplementedError):
+                    pass
+            canvas_preview.draw_idle()
+
+        def show_cell_highlight(cell):
+            clear_cell_highlight()
+            for color, width, layer in (("black", 4.5, 5), ("white", 1.8, 6)):
+                patch = patches.Rectangle(cell, 1, 1, fill=False, edgecolor=color, lw=width, zorder=layer,
+                                          clip_on=False)
+                ax_preview.add_patch(patch)
+                cell_highlight.append(patch)
+            canvas_preview.draw_idle()
+
+        def open_cell_menu(cell, x_root, y_root):
+            if not popup.winfo_exists():
+                return
+            agent = next((ag for ag in draft_world.agentes if tuple(ag.posicao) == cell), None)
+            if agent is None:
+                menu = ContextMenu(popup, header=f"Empty cell  ·  ({cell[0]}, {cell[1]})")
+                menu.add_item("Add agent here…", lambda: open_agent_dialog(position=cell))
+            else:
+                kind_label = TYPE_LABELS.get(agent.tipo, agent.tipo)
+                menu = ContextMenu(popup, header=f"{agent.nome}  ·  {kind_label}  ·  ({cell[0]}, {cell[1]})")
+                menu.add_item("Edit agent…", lambda: open_agent_dialog(agent=agent))
+                menu.add_separator()
+                menu.add_item("Remove agent", lambda: remove_agent(agent), danger=True)
+            show_cell_highlight(cell)
+            menu.show(x_root, y_root, on_close=clear_cell_highlight)
+
+        def on_preview_press(event):
+            if event.button != MouseButton.RIGHT or event.inaxes is not ax_preview or event.xdata is None:
+                return
+            cell = (math.floor(event.xdata), math.floor(event.ydata))
+            if not (0 <= cell[0] < draft_world.largura and 0 <= cell[1] < draft_world.altura):
+                return
+            gui_event = event.guiEvent
+            if gui_event is not None and hasattr(gui_event, "x_root"):
+                x_root, y_root = gui_event.x_root, gui_event.y_root
+            else:
+                x_root, y_root = popup.winfo_pointerxy()
+            popup.after_idle(lambda: open_cell_menu(cell, x_root, y_root))
+
+        canvas_preview.mpl_connect("button_press_event", on_preview_press)
 
         # --- Adicionar vários agentes Random de uma vez (posição e padrão aleatórios) ---
         def adicionar_varios():
