@@ -30,8 +30,8 @@ class MovementHandler:
             return
 
         # Atualiza a posição do agente
-        new_x = (agent.posicao[0] + direction[0]) % world.altura
-        new_y = (agent.posicao[1] + direction[1]) % world.largura
+        new_x = (agent.posicao[0] + direction[0]) % world.largura
+        new_y = (agent.posicao[1] + direction[1]) % world.altura
         agent.posicao = (new_x, new_y)
 
     @staticmethod
@@ -65,8 +65,8 @@ class MovementHandler:
         else:
             return
 
-        new_x = (agent.posicao[0] + direction[0]) % world.altura
-        new_y = (agent.posicao[1] + direction[1]) % world.largura
+        new_x = (agent.posicao[0] + direction[0]) % world.largura
+        new_y = (agent.posicao[1] + direction[1]) % world.altura
         agent.posicao = (new_x, new_y)
 
     @staticmethod
