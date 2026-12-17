@@ -1,6 +1,5 @@
-# projeto/AgentSpawner.py
-from .Representacao import World, Agent
-from . import TrueRNGSource
+from lib.models import World, Agent
+from lib.io import true_rng
 import random
 import re
 
@@ -89,7 +88,7 @@ class AgentSpawner:
 
     def spawn_randomly_true_rng(self, type: str = None, moving_pattern: list = None, position: tuple = None, delta_p: float = None) -> Agent:
 
-        rng = TrueRNGSource.get_generator()
+        rng = true_rng.get_generator()
 
         if type is None:
             type = rng.choice(('D', 'R'))

@@ -4,7 +4,7 @@ from tkinter import messagebox
 
 import customtkinter as ctk
 
-from .DirectionPicker import DirectionPicker, MUTED_TEXT, parse_number
+from ui.widgets.direction_picker import DirectionPicker, MUTED_TEXT, parse_number
 
 TYPE_LABELS = {"R": "Random", "D": "Deterministic"}
 

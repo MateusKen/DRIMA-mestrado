@@ -1,6 +1,6 @@
 import random
-from projeto import World, Agent
-from . import TrueRNGSource
+from lib.models import World, Agent
+from lib.io import true_rng
 
 class MovementHandler:
     @staticmethod
@@ -45,7 +45,7 @@ class MovementHandler:
     @staticmethod
     def move_agent_true_rng(agent: Agent, world: World):
 
-        rng = TrueRNGSource.get_generator()
+        rng = true_rng.get_generator()
 
         directions = [
             (1, 0),  # E

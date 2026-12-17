@@ -200,7 +200,7 @@ Tela única com duas colunas. Tudo é feito sobre um **rascunho**: nada muda no 
 O DRIMA-Py pode usar um **TrueRNG** (família ubld.it, [TrueRNG.net](https://TrueRNG.net)) — um gerador de números aleatórios por hardware conectado via USB — no lugar do gerador pseudo-aleatório do Python. Isso permite comparar simulações com aleatoriedade "verdadeira" e pseudo-aleatória.
 
 - **Onde é usado:** no sorteio dos agentes iniciais (tipo, padrão, posição e Δp), no movimento dos agentes R e, no modo assíncrono, no sorteio dos agentes e dos vizinhos de cada passo.
-- **Como funciona:** `projeto/TrueRNGSource.py` detecta o dispositivo pelas portas seriais (VID:PID conhecidos), lê os bytes aleatórios e oferece a mesma interface do módulo `random` (`random`, `uniform`, `randint`, `choice`, `choices`, `sample`). Inteiros são sorteados por amostragem por rejeição, sem viés.
+- **Como funciona:** `src/lib/io/true_rng.py` detecta o dispositivo pelas portas seriais (VID:PID conhecidos), lê os bytes aleatórios e oferece a mesma interface do módulo `random` (`random`, `uniform`, `randint`, `choice`, `choices`, `sample`). Inteiros são sorteados por amostragem por rejeição, sem viés.
 - **Sem o dispositivo:** se ele não estiver conectado, ou se o `pyserial` não estiver instalado, o programa avisa e usa o gerador pseudo-aleatório padrão.
 - **Requisitos:** `pyserial` (já está no `requirements.txt`) e o driver do dispositivo instalado. Feche outros programas que usem a porta serial do TrueRNG antes de ligar o switch.
 
@@ -233,7 +233,7 @@ pip install -r requirements.txt
 # ▶️ Como Executar
 
 ```bash
-python main.py
+python src/main.py
 ```
 
 ### Gerar um executável (opcional)
@@ -253,30 +253,44 @@ O executável é gerado em `dist/`.
 
 ```
 DRIMA-mestrado/
-├── main.py                       # interface gráfica principal (ponto de entrada)
-├── main.spec                     # configuração do PyInstaller para gerar o executável
-├── drima.json                    # configuração padrão do mundo
-├── requirements.txt
+├── src/                                # código-fonte
+│   ├── main.py                         # ponto de entrada: abre a interface
+│   ├── lib/                            # núcleo da simulação (TCC); não recebe mais alterações
+│   │   ├── models/
+│   │   │   ├── agent.py                # classe Agent
+│   │   │   └── world.py                # classe World e busca de vizinhos
+│   │   ├── simulation/
+│   │   │   ├── agent_spawner.py        # criação de agentes com nomes sequenciais
+│   │   │   ├── interactions.py         # regras de influência (Δp global/local)
+│   │   │   ├── movement.py             # movimento ponderado pelo padrão de cada agente
+│   │   │   └── world_updater.py        # motor da simulação (síncrono e assíncrono)
+│   │   └── io/
+│   │       ├── file_handler.py         # leitura/escrita do drima.json e dos mundos .json.gz
+│   │       └── true_rng.py             # acesso ao TrueRNG (hardware) com fallback para random
+│   ├── dev/                            # novos desenvolvimentos do mestrado
+│   └── ui/                             # interface gráfica
+│       ├── app.py                      # janela principal e tela Edit Configuration
+│       ├── paths.py                    # caminhos da pasta data/
+│       ├── charts/graph_visualizer.py  # gráficos de probabilidade por agente
+│       ├── dialogs/agent_dialog.py     # criação e edição de agentes
+│       └── widgets/
+│           ├── context_menu.py         # menu de clique direito da grade
+│           └── direction_picker.py     # seletor de direções em grade 3×3
+├── data/
+│   ├── drima.json                      # configuração padrão do mundo
+│   ├── worlds/                         # mundos salvos (.json / .gz) e exemplos de uso
+│   └── exports/                        # gráficos exportados
 ├── docs/
-│   └── DOCUMENTACAO_TECNICA.md   # documentação técnica atualizada
-├── DOCUMENTACAO_TECNICA_DRIMA.pdf # versão em PDF entregue em nov/2025
-├── assets/ e imagens/            # imagens usadas na documentação
-├── configuracoes/                # mundos salvos (.json / .gz) e exemplos de uso
-└── projeto/
-    ├── Representacao.py          # classes Agent e World
-    ├── AgentSpawner.py           # criação de agentes com nomes sequenciais
-    ├── Interacoes.py             # regras de influência (Δp global/local)
-    ├── Movimento.py              # movimento ponderado pelo padrão de cada agente
-    ├── Normalizacao.py           # métodos de normalização dos padrões de movimento
-    ├── WorldUpdater.py           # motor da simulação (síncrono e assíncrono)
-    ├── WorldVisualizer.py        # desenho da grade
-    ├── GraphVisualizer.py        # gráficos de probabilidade por agente
-    ├── FileHandler.py            # leitura/escrita do drima.json e dos mundos .json.gz
-    ├── TrueRNGSource.py          # acesso ao gerador TrueRNG (hardware) com fallback para random
-    └── InterfaceTeste.py         # protótipo de interface (não é usado pelo main.py)
+│   ├── DOCUMENTACAO_TECNICA.md         # documentação técnica atualizada
+│   └── DOCUMENTACAO_TECNICA_DRIMA.pdf  # versão em PDF entregue em nov/2025
+├── assets/                             # imagens usadas neste README
+├── main.spec                           # configuração do PyInstaller para gerar o executável
+└── requirements.txt
 ```
 
-## ⚙️ Configuração (`drima.json`)
+Todo o código fica em `src/`. A `lib/` guarda o núcleo da simulação como ficou depois do TCC e da integração do TrueRNG, e não é mais alterada. O código novo do mestrado entra em `dev/` e usa a `lib`; a `ui/` monta a interface em cima das duas. Os `import`s partem de `src/` (`from lib.models import World`), e a pasta `data/` fica na raiz, separada do código.
+
+## ⚙️ Configuração (`data/drima.json`)
 
 | Chave | Descrição |
 | --- | --- |
@@ -320,7 +334,7 @@ Para a descriçãocompleta da interface e da arquitetura, veja a [documentação
 Para demonstrar o uso do DRIMA-Py, foi construído um cenário simples de **competição entre duas marcas**, representadas como forças opostas que influenciam consumidores.
 
 - O exemplo se encontra nesse path do projeto caso quieram testar:
-  [`configuracoes/conf_exemplo_uso/conf_coca_pepsi.gz`](configuracoes/conf_exemplo_uso/conf_coca_pepsi.gz)
+  [`data/worlds/conf_exemplo_uso/conf_coca_pepsi.gz`](data/worlds/conf_exemplo_uso/conf_coca_pepsi.gz)
 
 ### 🔹 Modelagem
 - **Agentes Determinísticos (D):** representam as campanhas das marcas.  

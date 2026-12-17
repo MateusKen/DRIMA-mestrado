@@ -1,4 +1,3 @@
-# projeto/TrueRNGSource.py
 """
 Camada de acesso ao gerador de numeros verdadeiramente aleatorios (TrueRNG)
 da familia ubld.it (documentacao em https://TrueRNG.net).

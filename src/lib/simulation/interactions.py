@@ -1,4 +1,4 @@
-from projeto import World, Agent
+from lib.models import World, Agent
 
 class InteractionHandler:
     @staticmethod

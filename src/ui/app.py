@@ -2,7 +2,6 @@ import os
 import time
 import customtkinter as ctk
 from tkinter import filedialog, messagebox
-from projeto.GraphVisualizer import GraphVisualizer
 import matplotlib.patches as patches
 from matplotlib.figure import Figure
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
@@ -10,11 +9,13 @@ from matplotlib.backend_bases import MouseButton
 import json
 import math
 
-from projeto import (
-    World, Agent, AgentSpawner, FileHandler, WorldUpdater, TrueRNGSource
-)
-from projeto.AgentDialog import AgentDialog, TYPE_LABELS
-from projeto.ContextMenu import ContextMenu
+from lib.models import World, Agent
+from lib.simulation import AgentSpawner, WorldUpdater
+from lib.io import file_handler, true_rng
+from ui.charts.graph_visualizer import GraphVisualizer
+from ui.dialogs.agent_dialog import AgentDialog, TYPE_LABELS
+from ui.widgets.context_menu import ContextMenu
+from ui.paths import CONFIG_PATH, WORLDS_DIR, EXPORTS_DIR, ensure_data_dirs
 
 class TelaAjustavel(ctk.CTk):
     def __init__(self):
@@ -40,7 +41,8 @@ class TelaAjustavel(ctk.CTk):
         # recalcular a história inteira. Isso só acontece quando o usuário
         # confirma a tela "Edit Configuration".
         self._mundo_construido = False
-        self.config = FileHandler.load_config('drima.json')
+        ensure_data_dirs()
+        self.config = file_handler.load_config(CONFIG_PATH)
 
         # NOVO: se a config salva pedia TrueRNG habilitado, tenta reconectar
         # no dispositivo agora. Se falhar (desconectado, driver ausente, etc.),
@@ -48,7 +50,7 @@ class TelaAjustavel(ctk.CTk):
         # avisa depois, quando a área de logs já existir.
         self._mensagem_inicial_truerng = None
         if self.config.get('usar_truerng', False):
-            sucesso, mensagem = TrueRNGSource.set_enabled(True)
+            sucesso, mensagem = true_rng.set_enabled(True)
             if not sucesso:
                 self.config['usar_truerng'] = False
             self._mensagem_inicial_truerng = (mensagem, not sucesso)
@@ -604,14 +606,14 @@ class TelaAjustavel(ctk.CTk):
 
         def alternar_true_rng_rascunho():
             querendo_ligar = var_true_rng.get()
-            sucesso, mensagem = TrueRNGSource.set_enabled(querendo_ligar)
+            sucesso, mensagem = true_rng.set_enabled(querendo_ligar)
 
             if querendo_ligar and not sucesso:
                 # Não conseguiu conectar no dispositivo: mantém desligado e avisa.
                 var_true_rng.set(False)
 
-            self.config['usar_truerng'] = TrueRNGSource.is_enabled()
-            FileHandler.save_config(self.config, 'drima.json')
+            self.config['usar_truerng'] = true_rng.is_enabled()
+            file_handler.save_config(self.config, CONFIG_PATH)
             self.log_message(mensagem, error=not sucesso)
             self._notificar_estado_truerng(sucesso, mensagem, parent=popup)
 
@@ -906,7 +908,7 @@ class TelaAjustavel(ctk.CTk):
                 popup.destroy()
 
                 self.config = novo_config
-                FileHandler.save_config(self.config, 'drima.json')
+                file_handler.save_config(self.config, CONFIG_PATH)
 
                 self.world = World(
                     self.config['largura_da_grade'], self.config['altura_da_grade'],
@@ -979,7 +981,7 @@ class TelaAjustavel(ctk.CTk):
         self.atualizar_visualizacao_simulacao(0)
 
     def carregar_mundo_de_arquivo(self):
-        path = filedialog.askopenfilename(defaultextension=".gz", filetypes=[("JSON, Gzip files", "*.json *.gz"),
+        path = filedialog.askopenfilename(initialdir=WORLDS_DIR, defaultextension=".gz", filetypes=[("JSON, Gzip files", "*.json *.gz"),
                                                                             ("Gzip files", "*.gz"),
                                                                             ("All files", "*.*")])
         if not path: return
@@ -992,13 +994,13 @@ class TelaAjustavel(ctk.CTk):
                     data = json.load(f)
                 self.config = data["config"]
             elif ext == '.gz':
-                data = FileHandler.load_world_json_gzipped(path)
+                data = file_handler.load_world_json_gzipped(path)
                 self.config = data["config"]
             else:
                 self.log_message(f"ERROR: Unsupported file format: {ext}", error=True)
                 return
 
-            FileHandler.save_config(self.config, 'drima.json')
+            file_handler.save_config(self.config, CONFIG_PATH)
             
             self._inicializar_mundo(primeira_vez=False) 
 
@@ -1033,7 +1035,7 @@ class TelaAjustavel(ctk.CTk):
             # widget fixo aqui para sincronizar.
             quer_true_rng = self.config.get('usar_truerng', False)
             if quer_true_rng:
-                sucesso, mensagem = TrueRNGSource.set_enabled(True)
+                sucesso, mensagem = true_rng.set_enabled(True)
                 if not sucesso:
                     self.config['usar_truerng'] = False
                     self.log_message(f"WARNING: {mensagem}", error=True)
@@ -1060,12 +1062,12 @@ class TelaAjustavel(ctk.CTk):
 
     def salvar_mundo_em_arquivo(self):
         # ... (sem alterações)
-        path = filedialog.asksaveasfilename(defaultextension=".gz",
+        path = filedialog.asksaveasfilename(initialdir=WORLDS_DIR, defaultextension=".gz",
                                             filetypes=[("Gzip files", ".gz"),
                                                      ("All files", ".*")])
         if not path: return
         try:
-            FileHandler.save_world_json_gzipped(self.world, self.config, path)
+            file_handler.save_world_json_gzipped(self.world, self.config, path)
             self.log_message(f"World history saved to: {path.split('/')[-1]}")
         except Exception as e:
             self.log_message(f"ERROR saving file: {e}", error=True)
@@ -1198,7 +1200,7 @@ class TelaAjustavel(ctk.CTk):
                 import matplotlib.pyplot as plt
                 import numpy as np
 
-                pasta = filedialog.askdirectory(title="Select folder to export the image")
+                pasta = filedialog.askdirectory(initialdir=EXPORTS_DIR, title="Select folder to export the image")
                 if not pasta:
                     self.log_message("Export cancelled: No folder selected.", error=True)
                     return
@@ -1228,7 +1230,7 @@ class TelaAjustavel(ctk.CTk):
                     axs[i].legend(loc='upper right', fontsize=8)
 
                 fig.tight_layout()
-                caminho = os.path.join(pasta, "imagens/all_agents_graph.png")
+                caminho = os.path.join(pasta, "all_agents_graph.png")
                 fig.savefig(caminho)
                 plt.close(fig)
                 self.log_message("Export completed! The image was saved successfully.")
@@ -1347,7 +1349,3 @@ class TelaAjustavel(ctk.CTk):
             self.log_message(f"Logs exported to: {path.split('/')[-1]}")
         except Exception as e:
             self.log_message(f"ERROR exporting logs: {e}", error=True)
-
-if __name__ == "__main__":
-    app = TelaAjustavel()
-    app.mainloop()

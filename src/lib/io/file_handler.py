@@ -1,7 +1,6 @@
-# projeto/FileHandler.py
-from .Representacao import World, Agent
-from .AgentSpawner import AgentSpawner
-from .WorldUpdater import WorldUpdater
+from lib.models import World, Agent
+from lib.simulation.agent_spawner import AgentSpawner
+from lib.simulation.world_updater import WorldUpdater
 import json
 import gzip
 import os

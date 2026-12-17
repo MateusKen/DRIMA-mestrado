@@ -5,7 +5,7 @@
 Igor Benites Moura, Gabriel Gonzaga Chung e Mateus Kenzo Iochimoto
 Faculdade de Computação e Informática (FCI), Universidade Presbiteriana Mackenzie, São Paulo, SP – Brasil
 
-> Esta é a versão atualizada da documentação técnica. A versão original em PDF, de 17 de novembro de 2025, continua em [`DOCUMENTACAO_TECNICA_DRIMA.pdf`](../DOCUMENTACAO_TECNICA_DRIMA.pdf).
+> Esta é a versão atualizada da documentação técnica. A versão original em PDF, de 17 de novembro de 2025, continua em [`DOCUMENTACAO_TECNICA_DRIMA.pdf`](DOCUMENTACAO_TECNICA_DRIMA.pdf).
 >
 > **O que mudou em relação ao PDF:**
 > - integração opcional com o gerador de números aleatórios por hardware **TrueRNG**;
@@ -14,8 +14,9 @@ Faculdade de Computação e Informática (FCI), Universidade Presbiteriana Macke
 > - controles ▶ / ⏸ / ⏮ da história, exportação e limpeza de logs, e geração de executável com PyInstaller;
 > - Δp local por agente e seletor Global/Local; modo assíncrono com sub-iterações configuráveis;
 > - gráficos de vários agentes com exportação de imagem;
-> - formato de arquivo `.json.gz` (o PDF citava `.zip`) e pasta `projeto/` (o PDF citava `project/`);
-> - novos módulos `WorldVisualizer.py`, `Normalizacao.py` e `TrueRNGSource.py`.
+> - formato de arquivo `.json.gz` (o PDF citava `.zip`);
+> - código reorganizado dentro de `src/`, em `lib/` (núcleo da simulação), `ui/` (interface) e `dev/` (novos desenvolvimentos), com a configuração, os mundos salvos e as exportações em `data/` (seções 2.3 e 6);
+> - novo módulo `true_rng.py`; `InterfaceTeste.py`, `WorldVisualizer.py` e `Normalizacao.py`, que não eram usados, foram removidos.
 >
 > As figuras ainda são da interface anterior.
 
@@ -72,36 +73,34 @@ pip install -r requirements.txt
 
 ### 2.3 Estrutura de arquivos
 
-Os `import`s dependem desta estrutura; execute sempre a partir da raiz.
+Todo o código fica em `src/`, junto com o `main.py`, e os `import`s partem dessa pasta (`from lib.models import World`). A configuração, os mundos salvos e as exportações ficam em `data/`, na raiz, e o programa localiza essa pasta sozinho.
 
 ```
 DRIMA-mestrado/
-├── main.py              # ponto de entrada (interface gráfica)
+├── src/                 # código-fonte; os imports partem daqui
+│   ├── main.py          # ponto de entrada
+│   ├── lib/             # núcleo da simulação (TCC), congelado
+│   │   ├── models/      # agent.py, world.py
+│   │   ├── simulation/  # agent_spawner.py, interactions.py, movement.py, world_updater.py
+│   │   └── io/          # file_handler.py, true_rng.py
+│   ├── dev/             # novos desenvolvimentos do mestrado
+│   └── ui/              # interface gráfica
+│       ├── app.py
+│       ├── paths.py
+│       ├── charts/      # graph_visualizer.py
+│       ├── dialogs/     # agent_dialog.py
+│       └── widgets/     # context_menu.py, direction_picker.py
+├── data/                # drima.json, worlds/, exports/
+├── docs/                # esta documentação e o PDF de nov/2025
+├── assets/              # imagens do README
 ├── main.spec            # configuração do PyInstaller
-├── drima.json           # configuração padrão
-├── requirements.txt
-├── configuracoes/       # mundos salvos e exemplos
-├── assets/, imagens/    # imagens da documentação
-├── docs/                # esta documentação
-└── projeto/
-    ├── __init__.py
-    ├── Representacao.py
-    ├── AgentSpawner.py
-    ├── Interacoes.py
-    ├── Movimento.py
-    ├── Normalizacao.py
-    ├── WorldUpdater.py
-    ├── WorldVisualizer.py
-    ├── GraphVisualizer.py
-    ├── FileHandler.py
-    ├── TrueRNGSource.py
-    └── InterfaceTeste.py
+└── requirements.txt
 ```
 
 ### 2.4 Execução
 
 ```bash
-python main.py
+python src/main.py
 ```
 
 A janela *DRIMA Simulation Interface* abre com 5 agentes aleatórios e, logo em seguida, a tela **Edit Configuration**. A história só é calculada depois que a configuração é confirmada (seção 3.3).
@@ -236,7 +235,7 @@ Cada passo gera um "mundo" que é guardado na história, e é essa história que
 
 ### 4.4 Normalização
 
-O método usado pela simulação é o tradicional (`Agent.normalizar_padroes`): divide cada probabilidade pela soma total. O módulo `Normalizacao.py` reúne também uma variante *uniforme*, que distribui a soma igualmente entre as direções; ela ainda não está ligada à simulação.
+O método usado pela simulação é o tradicional (`Agent.normalizar_padroes`): divide cada probabilidade pela soma total.
 
 ---
 
@@ -257,9 +256,9 @@ Com `usar_truerng` ligado, o simulador chama as versões `_true_rng` das rotinas
 | Passo síncrono | `WorldUpdater.update_synchronously_true_rng` |
 | Passo assíncrono (sorteio dos agentes e do vizinho) | `WorldUpdater.update_asynchronously_true_rng` |
 
-Todas obtêm o gerador por `TrueRNGSource.get_generator()`, que devolve o dispositivo quando ele está habilitado e o módulo `random` do Python caso contrário.
+Todas obtêm o gerador por `true_rng.get_generator()`, que devolve o dispositivo quando ele está habilitado e o módulo `random` do Python caso contrário.
 
-### 5.3 Funcionamento do `TrueRNGSource`
+### 5.3 Funcionamento do `true_rng.py`
 
 - **Detecção:** percorre as portas seriais e procura os VID:PID conhecidos (`04D8:F5FE`, `04D8:EBB5`, `16D0:0AA0`).
 - **Conexão:** abre a porta (300 baud, timeout de 5 s), ativa DTR/RTS e lê um byte de teste; se nada chegar, alterna o DTR e tenta de novo antes de desistir com uma mensagem de diagnóstico.
@@ -279,27 +278,30 @@ Se o `pyserial` não estiver instalado, se nenhum dispositivo for encontrado ou 
 
 ## 6. Arquitetura do software
 
-Os módulos de `projeto/` contêm a lógica da simulação; `main.py` contém a interface.
+O código fica em `src/`, dividido em três pastas. A `lib/` tem o núcleo da simulação e não é mais alterada; a `dev/` recebe os novos desenvolvimentos, que usam a `lib`; a `ui/` tem a interface. Os caminhos da tabela abaixo são relativos a `src/`.
 
 | Módulo | Responsabilidade |
 | --- | --- |
-| `Representacao.py` | Classes `Agent` (nome, tipo, padrão de movimento, posição, Δp local) e `World` (grade, parâmetros de Δp, modo, agentes e história). Inclui a busca de vizinhos. |
-| `AgentSpawner.py` | Criação de agentes. `_get_next_name` gera nomes sequenciais e únicos (ex.: `R05` depois de `R04`); `find_free_spot` procura a célula livre mais próxima; `spawn_randomly` e `spawn_randomly_true_rng` sorteiam os atributos não informados. |
-| `Interacoes.py` | `InteractionHandler`: regra de influência e escolha do Δp conforme o modo Global/Local. |
-| `Movimento.py` | `MovementHandler`: movimento determinístico ou ponderado na grade toroidal, com versões para o TrueRNG. |
-| `Normalizacao.py` | Métodos de normalização do padrão de movimento (tradicional e uniforme). |
-| `WorldUpdater.py` | Motor da simulação: passos síncrono e assíncrono, com versões pseudo-aleatórias e TrueRNG. |
-| `TrueRNGSource.py` | Acesso ao TrueRNG pela porta serial, com interface compatível com `random` e fallback (seção 5). |
-| `WorldVisualizer.py` | Desenho da grade e dos agentes com Matplotlib. |
-| `GraphVisualizer.py` | Gráficos de probabilidade por direção ao longo da história, com filtro de agentes, intervalo e direções. |
-| `FileHandler.py` | Leitura e escrita do `drima.json` e dos mundos em `.json` e `.json.gz`; completa chaves ausentes com valores padrão. |
-| `InterfaceTeste.py` | Protótipo de interface; não é usado pelo `main.py`. |
+| `lib/models/agent.py` | Classe `Agent`: nome, tipo, padrão de movimento, posição e Δp local. |
+| `lib/models/world.py` | Classe `World`: grade, parâmetros de Δp, modo, agentes e história. Inclui a busca de vizinhos. |
+| `lib/simulation/agent_spawner.py` | Criação de agentes. `_get_next_name` gera nomes sequenciais e únicos (ex.: `R05` depois de `R04`); `find_free_spot` procura a célula livre mais próxima; `spawn_randomly` e `spawn_randomly_true_rng` sorteiam os atributos não informados. |
+| `lib/simulation/interactions.py` | `InteractionHandler`: regra de influência e escolha do Δp conforme o modo Global/Local. |
+| `lib/simulation/movement.py` | `MovementHandler`: movimento determinístico ou ponderado na grade toroidal, com versões para o TrueRNG. |
+| `lib/simulation/world_updater.py` | Motor da simulação: passos síncrono e assíncrono, com versões pseudo-aleatórias e TrueRNG. |
+| `lib/io/file_handler.py` | Leitura e escrita do `drima.json` e dos mundos em `.json` e `.json.gz`; completa chaves ausentes com valores padrão. |
+| `lib/io/true_rng.py` | Acesso ao TrueRNG pela porta serial, com interface compatível com `random` e fallback (seção 5). |
+| `ui/app.py` | Janela principal, tela *Edit Configuration*, controles da história, logs e gráficos. |
+| `ui/paths.py` | Caminhos da pasta `data/`, resolvidos a partir da raiz do projeto (ou da pasta do executável). |
+| `ui/charts/graph_visualizer.py` | Gráficos de probabilidade por direção ao longo da história, com filtro de agentes, intervalo e direções. |
+| `ui/dialogs/agent_dialog.py` | Diálogo de criação e edição de agentes. |
+| `ui/widgets/context_menu.py` | Menu de clique direito da grade do *Edit Configuration*. |
+| `ui/widgets/direction_picker.py` | Seletor de direções em grade 3×3, com o agente no centro. |
 
 ---
 
 ## 7. Formato dos arquivos
 
-### 7.1 `drima.json`
+### 7.1 `data/drima.json`
 
 | Chave | Descrição |
 | --- | --- |
@@ -316,4 +318,4 @@ Chaves ausentes são preenchidas com os valores padrão ao carregar.
 
 ### 7.2 Mundos salvos (`.json.gz`)
 
-*Export World* grava um JSON comprimido com gzip contendo a configuração e todos os estados da história. *Load World* aceita esse arquivo ou um `.json` sem compressão. Há exemplos em [`configuracoes/conf_exemplo_uso/`](../configuracoes/conf_exemplo_uso/).
+*Export World* grava um JSON comprimido com gzip contendo a configuração e todos os estados da história. *Load World* aceita esse arquivo ou um `.json` sem compressão. Há exemplos em [`data/worlds/conf_exemplo_uso/`](../data/worlds/conf_exemplo_uso/).

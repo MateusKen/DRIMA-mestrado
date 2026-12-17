@@ -1,5 +1,5 @@
 import math
-from projeto import World
+from lib.models import World
 import matplotlib.animation as animation
 import io
 import matplotlib.pyplot as plt

@@ -1,6 +1,7 @@
-# python
-from projeto import World, MovementHandler, InteractionHandler
-from . import TrueRNGSource
+from lib.models import World
+from lib.simulation.movement import MovementHandler
+from lib.simulation.interactions import InteractionHandler
+from lib.io import true_rng
 import random
 
 class WorldUpdater:
@@ -74,7 +75,7 @@ class WorldUpdater:
 
     @staticmethod
     def update_asynchronously_true_rng(world: World, iterations: int):
-        rng = TrueRNGSource.get_generator()
+        rng = true_rng.get_generator()
         all_agents = world.agentes
 
         if not all_agents:
