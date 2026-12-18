@@ -11,7 +11,7 @@ from lib.models import Agent, World
 from lib.simulation.interactions import InteractionHandler
 from lib.simulation.world_updater import WorldUpdater
 
-WORLDS_DIR = Path(__file__).resolve().parents[3] / "data" / "worlds"
+WORLDS_DIR = Path(__file__).resolve().parents[4] / "data" / "worlds"
 MAX_WORLD_FILE_BYTES = 1_500_000
 DELTA_P_DET = 0.3
 DELTA_P_RAND = 0.1
