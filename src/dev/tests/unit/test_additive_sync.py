@@ -1,18 +1,21 @@
 import contextlib
+import gzip
 import io
+import json
 import random
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
+from dev.tests.support import build_history, spawned_world, world_config
 from lib.io import true_rng
-from lib.io.file_handler import load_world_json_gzipped
+from lib.io.file_handler import load_world_json_gzipped, save_world_json_gzipped
 from lib.models import Agent, World
 from lib.simulation.interactions import InteractionHandler
 from lib.simulation.world_updater import WorldUpdater
 
-WORLDS_DIR = Path(__file__).resolve().parents[4] / "data" / "worlds"
-MAX_WORLD_FILE_BYTES = 1_500_000
+LEGACY_CONFIG_KEYS = ("delta_p_mode", "async_sub_iterations", "usar_truerng")
 DELTA_P_DET = 0.3
 DELTA_P_RAND = 0.1
 TOLERANCE = 1e-9
@@ -229,21 +232,54 @@ class AdditiveSynchronousRuleTest(unittest.TestCase):
 class SavedWorldsTest(unittest.TestCase):
     def setUp(self):
         self.addCleanup(random.setstate, random.getstate())
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+
+    def save_world(self, name, world, config):
+        path = self.folder / name
+        with contextlib.redirect_stdout(io.StringIO()):
+            save_world_json_gzipped(world, config, str(path))
+        return path
+
+    def save_legacy_world(self, name, world, config):
+        path = self.folder / name
+        legacy_config = {key: value for key, value in config.items() if key not in LEGACY_CONFIG_KEYS}
+        states = [
+            [
+                {"nome": agent.nome, "tipo": agent.tipo, "posicao": list(agent.posicao), "padrao_movimento": agent.padrao_movimento}
+                for agent in frame
+            ]
+            for frame in world.estados
+        ]
+        path.write_bytes(gzip.compress(json.dumps({"config": legacy_config, "states": states}).encode("utf-8")))
+        return path
+
+    def write_saved_worlds(self):
+        random.seed(0)
+        current = spawned_world(seed=90)
+        build_history(current, 20)
+        local = spawned_world(seed=91, width=11, height=4, count=12, delta_p_mode="Local")
+        build_history(local, 20, synchronous=False, sub_iterations=3)
+        legacy = spawned_world(seed=92, width=5, height=5, count=6)
+        build_history(legacy, 10)
+        return [
+            (self.save_world("current.gz", current, world_config(current)), "Global"),
+            (self.save_world("local_async.gz", local, world_config(local, modo_da_interacao=1, async_sub_iterations=3)), "Local"),
+            (self.save_legacy_world("legacy.gz", legacy, world_config(legacy)), "Global"),
+        ]
 
     def test_saved_worlds_still_load_and_run_synchronously(self):
-        world_files = sorted(
-            path for path in WORLDS_DIR.rglob("*.gz") if path.stat().st_size <= MAX_WORLD_FILE_BYTES
-        )
-        if not world_files:
-            self.skipTest(f"no saved world up to {MAX_WORLD_FILE_BYTES} bytes in {WORLDS_DIR}")
+        world_files = self.write_saved_worlds()
         self.assertFalse(true_rng.is_enabled())
         random.seed(1)
 
-        for path in world_files:
-            with self.subTest(world=path.relative_to(WORLDS_DIR).as_posix()):
+        for path, delta_p_mode in world_files:
+            with self.subTest(world=path.name):
                 world = load_saved_world(path)
                 initial = patterns_by_name(world.agentes)
                 self.assertTrue(world.agentes)
+                self.assertEqual(world.delta_p_mode, delta_p_mode)
 
                 for _ in range(5):
                     WorldUpdater.update_synchronously(world)
