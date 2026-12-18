@@ -1,3 +1,5 @@
+import random
+
 from lib.models import World, Agent
 
 class InteractionHandler:
@@ -18,33 +20,32 @@ class InteractionHandler:
         agent1.normalizar_padroes()
 
     @staticmethod
-    def handle_all_interactions(world: World):
-        """
-        Processa todas as interações no mundo (MODO SÍNCRONO).
-        MODIFICAÇÃO: Não recebe mais delta_p_det/rand.
-        Verifica world.delta_p_mode para decidir qual delta_p usar.
-        """
-        
-        use_local_delta_p = (world.delta_p_mode == "Local")
+    def select_delta_p(world: World, neighbor: Agent) -> float:
+        if world.delta_p_mode == "Local":
+            return neighbor.delta_p
+        if neighbor.tipo == "D":
+            return world.delta_p_det
+        return world.delta_p_rand
+
+    @staticmethod
+    def handle_all_interactions(world: World, rng=random):
+        updates = []
 
         for agent in world.agentes:
+            if agent.tipo == "D":
+                continue
             neighbors = world.get_neighbors(agent)
-            for neighbor in neighbors:
-                
-                delta_p_to_use = 0.0
-                
-                if use_local_delta_p:
-                    # Usa o delta_p local do agente INFLUENCIADOR (neighbor)
-                    delta_p_to_use = neighbor.delta_p
-                else:
-                    # Usa o delta_p global baseado no tipo do influenciador
-                    if neighbor.tipo == "D":
-                        delta_p_to_use = world.delta_p_det
-                    else:
-                        delta_p_to_use = world.delta_p_rand
+            if not neighbors:
+                continue
+            neighbor = rng.choice(neighbors)
+            updated_agent = agent.clone()
+            InteractionHandler.handle_interaction(
+                updated_agent, neighbor, InteractionHandler.select_delta_p(world, neighbor)
+            )
+            updates.append((agent, updated_agent.padrao_movimento))
 
-                # Aplica a interação com o valor de delta_p decidido
-                InteractionHandler.handle_interaction(agent, neighbor, delta_p_to_use)
+        for agent, new_pattern in updates:
+            agent.padrao_movimento = new_pattern
 
     def handle_all_interactions_2(world: World, delta_p: float):
         """

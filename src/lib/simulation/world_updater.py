@@ -64,7 +64,7 @@ class WorldUpdater:
 
     @staticmethod
     def update_synchronously_true_rng(world: World):
-        InteractionHandler.handle_all_interactions(world)
+        InteractionHandler.handle_all_interactions(world, rng=true_rng.get_generator())
         MovementHandler.move_all_agents_true_rng(world)
         world.estados.append([ag.clone() for ag in world.agentes])
 
